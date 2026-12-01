@@ -8,12 +8,12 @@ import { Label } from "@/components/ui/label";
 import {
   createReadingRequest,
   deleteReadingRequest,
-  fetchHousehold,
   fetchReadings,
   updateReadingRequest,
   type Meter,
   type Reading,
 } from "@/lib/api";
+import { useEnteredBy } from "@/lib/members";
 
 function toLocalInput(ms: number) {
   const d = new Date(ms);
@@ -23,7 +23,7 @@ function toLocalInput(ms: number) {
 
 export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "unit">; onSaved: () => void }) {
   const [readings, setReadings] = useState<Reading[]>([]);
-  const [members, setMembers] = useState<Map<number, string>>(new Map());
+  const enteredBy = useEnteredBy();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: number; value: string; read_at: string } | null>(null);
@@ -40,13 +40,6 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
     void load();
   }, [load]);
 
-  useEffect(() => {
-    fetchHousehold()
-      .then((h) => setMembers(new Map(h.members.map((m) => [m.id, m.email]))))
-      .catch(() => {});
-  }, []);
-
-  const enteredBy = (id: number | null | undefined) => (id ? (members.get(id) ?? "") : "Removed member");
 
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

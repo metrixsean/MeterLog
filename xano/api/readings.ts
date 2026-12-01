@@ -113,9 +113,20 @@ export const listFlaggedReadings = query({
       ],
       sort: [{ sortBy: "read_at", dir: "desc" }],
       as: "rows",
+      mock: {
+        "lists flagged readings": c.array([{ id: 9, meter_id: 3, flagged: true, meter_kind: "electric" }]),
+        "empty when nothing flagged": c.array([]),
+      },
     }),
   ],
   response: ref("rows"),
+  tests: [
+    {
+      name: "lists flagged readings",
+      expect: [expect.to_equal(resp("0.id"), c.int(9)), expect.to_equal(resp("0.meter_kind"), c.text("electric"))],
+    },
+    { name: "empty when nothing flagged", expect: [expect.to_be_empty(resp())] },
+  ],
 });
 
 type ReadingMock = MeterGuardMock & { reading: Record<string, string | number | null> };

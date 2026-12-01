@@ -10,6 +10,7 @@ import {
   type FlaggedReading,
 } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
+import { useEnteredBy } from "@/lib/members";
 import { navigate } from "@/lib/route";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : "Request failed");
@@ -18,6 +19,7 @@ export function FlaggedReadings() {
   const [readings, setReadings] = useState<FlaggedReading[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const enteredBy = useEnteredBy();
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +75,10 @@ export function FlaggedReadings() {
                 {formatAmount(r.value)} {String(r.meter_unit)}
               </span>
             </CardTitle>
-            <CardDescription>{new Date(r.read_at).toLocaleString()}</CardDescription>
+            <CardDescription>
+              {new Date(r.read_at).toLocaleString()}
+              {enteredBy(r.entered_by) && ` \u00b7 ${enteredBy(r.entered_by)}`}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <p className="text-destructive text-sm">{r.flag_reason}</p>

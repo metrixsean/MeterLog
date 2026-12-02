@@ -1,4 +1,4 @@
-import { apiGroup, query, input, s, ref, inp, auth, c, col, expr, expect, resp } from "@xano/sdk";
+import { apiGroup, query, input, s, ref, inp, auth, c, col, expr, annotate, expect, resp } from "@xano/sdk";
 import { billingPeriods, meters, readings, tariffs, users } from "../tables.js";
 import { meterGuard, mockedMeterGuard, type MeterGuardMock } from "./meter_guard.js";
 
@@ -103,7 +103,7 @@ export const updateMeter = query({
   ],
 });
 
-const deletesOwn = { "deletes own meter": c.int(0) };
+const deletesOwn = { "deletes own meter": c.int(0), "deletes reading photos": c.int(0) };
 
 export const deleteMeter = query({
   name: "meters/{meter_id}",
@@ -114,7 +114,18 @@ export const deleteMeter = query({
   stack: [
     ...mockedMeterGuard({
       "deletes own meter": ownMeter,
+      "deletes reading photos": ownMeter,
       "other household is not found": otherHousehold,
+    }),
+    s.db.query({
+      table: readings,
+      where: [expr(col("meter_id"), "=", inp("meter_id")), expr(col("photo.path"), "!=", c.null())],
+      output: ["photo"],
+      as: "photos",
+      mock: {
+        "deletes own meter": c.array([]),
+        "deletes reading photos": c.array([{ photo: { path: "/vault/abc/dial.jpg" } }]),
+      },
     }),
     s.db.transaction({
       body: [
@@ -125,7 +136,20 @@ export const deleteMeter = query({
           where: expr(col("meter_id"), "=", inp("meter_id")),
           mock: deletesOwn,
         }),
-        s.db.del({ table: meters, fieldValue: inp("meter_id"), mock: { "deletes own meter": c.null() } }),
+        s.db.del({
+          table: meters,
+          fieldValue: inp("meter_id"),
+          mock: { "deletes own meter": c.null(), "deletes reading photos": c.null() },
+        }),
+      ],
+    }),
+    s.foreach({
+      list: ref("photos"),
+      as: "row",
+      body: [
+        annotate(s.storage.delete_file({ pathname: ref("row.photo.path") }), {
+          mock: { "deletes reading photos": c.null() },
+        }),
       ],
     }),
   ],
@@ -133,6 +157,11 @@ export const deleteMeter = query({
   tests: [
     {
       name: "deletes own meter",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_equal(resp("id"), c.int(3))],
+    },
+    {
+      name: "deletes reading photos",
       input: { meter_id: c.int(3) },
       expect: [expect.to_equal(resp("id"), c.int(3))],
     },

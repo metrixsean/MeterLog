@@ -120,11 +120,17 @@
     "query:readings|DELETE|meters/{meter_id}/readings/{reading_id}": {
       "guid": "a357fefbbeafb4c45d1344ad5172097d"
     },
+    "query:readings|DELETE|meters/{meter_id}/readings/{reading_id}/photo": {
+      "guid": "398463e14815b8f4594dfa5a36cec858"
+    },
     "query:readings|GET|flagged_readings": {
       "guid": "add4246758a367000341e9be904f8c6c"
     },
     "query:readings|GET|meters/{meter_id}/readings": {
       "guid": "714834af19a57fd4daaed663dab8ee7b"
+    },
+    "query:readings|GET|meters/{meter_id}/readings/{reading_id}/photo": {
+      "guid": "dc6c37e93cdb919961275c76683d27a9"
     },
     "query:readings|PATCH|meters/{meter_id}/readings/{reading_id}": {
       "guid": "9b7b394295a933487b1323f0b504cef9"
@@ -134,6 +140,9 @@
     },
     "query:readings|POST|meters/{meter_id}/readings/{reading_id}/dismiss": {
       "guid": "4d8cfdba7b5e73a1415fec4cd2a17a9e"
+    },
+    "query:readings|POST|meters/{meter_id}/readings/{reading_id}/photo": {
+      "guid": "22e0b03ead0147f541c1f1fa69784440"
     },
     "query:tariffs|DELETE|tariffs/{tariff_id}": {
       "guid": "ea93fd9dd995664606b5931b672e9bb7"

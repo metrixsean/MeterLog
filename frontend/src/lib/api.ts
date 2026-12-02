@@ -61,10 +61,13 @@ import type { getHousehold, removeMember, renameHousehold } from "../../../xano/
 import type { getMeter, listMeters, updateMeter } from "../../../xano/api/meters.js";
 import type {
   createReading,
+  deleteReadingPhoto,
   dismissReading,
+  getReadingPhoto,
   listFlaggedReadings,
   listReadings,
   updateReading,
+  uploadReadingPhoto,
 } from "../../../xano/api/readings.js";
 import type { createTariff, listTariffs, updateTariff } from "../../../xano/api/tariffs.js";
 import type { getUsage } from "../../../xano/api/usage.js";
@@ -101,6 +104,10 @@ export type FlaggedReading = InferResponse<typeof listFlaggedReadings>[number];
 export type DismissedReading = InferResponse<typeof dismissReading>;
 export type UpdateReadingBody = Omit<RouteInputs["PATCH meters/{meter_id}/readings/{reading_id}"], "meter_id" | "reading_id">;
 export type UpdatedReading = InferResponse<typeof updateReading>;
+type UploadPhotoBody = RouteInputs["POST meters/{meter_id}/readings/{reading_id}/photo"];
+export type ReadingWithPhoto = InferResponse<typeof uploadReadingPhoto>;
+export type ReadingPhotoUrl = InferResponse<typeof getReadingPhoto>;
+export type ReadingWithoutPhoto = InferResponse<typeof deleteReadingPhoto>;
 export type UsageQuery = Omit<RouteInputs["GET meters/{meter_id}/usage"], "meter_id">;
 export type Usage = InferResponse<typeof getUsage>;
 export type CreateTariffBody = RouteInputs["POST create_tariff"];
@@ -134,7 +141,8 @@ async function call<T>(
   params?: Record<string, string | number>,
 ): Promise<T> {
   const token = getToken();
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const multipart = body instanceof FormData;
+  const headers: Record<string, string> = multipart ? {} : { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
   const verb = ROUTES[name].verb;
   let url = XANO_HOST + routePath(name as never, params as never);
@@ -144,7 +152,7 @@ async function call<T>(
   const res = await fetch(url, {
     method: verb,
     headers,
-    body: verb === "GET" || body === undefined ? undefined : JSON.stringify(body),
+    body: verb === "GET" || body === undefined ? undefined : multipart ? body : JSON.stringify(body),
   });
   if (res.status === 401 && token) {
     setToken(null);
@@ -192,6 +200,25 @@ export const updateReadingRequest = (meterId: number, readingId: number, body: U
   });
 export const deleteReadingRequest = (meterId: number, readingId: number) =>
   call<unknown>("DELETE meters/{meter_id}/readings/{reading_id}", undefined, {
+    meter_id: meterId,
+    reading_id: readingId,
+  });
+export function uploadReadingPhotoRequest(meterId: number, readingId: number, photo: File) {
+  const field: keyof UploadPhotoBody = "photo";
+  const form = new FormData();
+  form.append(field, photo);
+  return call<ReadingWithPhoto>("POST meters/{meter_id}/readings/{reading_id}/photo", form, {
+    meter_id: meterId,
+    reading_id: readingId,
+  });
+}
+export const fetchReadingPhotoUrl = (meterId: number, readingId: number) =>
+  call<ReadingPhotoUrl>("GET meters/{meter_id}/readings/{reading_id}/photo", undefined, {
+    meter_id: meterId,
+    reading_id: readingId,
+  });
+export const deleteReadingPhotoRequest = (meterId: number, readingId: number) =>
+  call<ReadingWithoutPhoto>("DELETE meters/{meter_id}/readings/{reading_id}/photo", undefined, {
     meter_id: meterId,
     reading_id: readingId,
   });

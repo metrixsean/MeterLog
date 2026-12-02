@@ -1,9 +1,27 @@
-import { apiGroup, query, input, s, ref, inp, auth, c, col, expr, guard, statements, expect, resp } from "@xano/sdk";
+import {
+  apiGroup,
+  query,
+  input,
+  s,
+  ref,
+  inp,
+  auth,
+  c,
+  col,
+  expr,
+  guard,
+  statements,
+  annotate,
+  expect,
+  resp,
+} from "@xano/sdk";
 import { meters, readings, users } from "../tables.js";
-import { meterGuard, mockedMeterGuard, type MeterGuardMock } from "./meter_guard.js";
+import { mockedMeterGuard, type MeterGuardMock } from "./meter_guard.js";
 import { checkReading } from "../functions/check_reading.js";
 
 export const readingsApi = apiGroup({ name: "readings", canonical: "readings" });
+
+const ownMeter: MeterGuardMock = { me: { id: 1, household_id: 1 }, meter: { id: 3, household_id: 1, rollover_digits: 5 } };
 
 export const listReadings = query({
   name: "meters/{meter_id}/readings",
@@ -12,18 +30,40 @@ export const listReadings = query({
   auth: users,
   input: { meter_id: input.int({ required: true }) },
   stack: [
-    ...meterGuard,
+    ...mockedMeterGuard({
+      "lists own readings": ownMeter,
+      "empty when no readings": ownMeter,
+      "other household is not found": { ...ownMeter, meter: { id: 3, household_id: 2 } },
+    }),
     s.db.query({
       table: readings,
       where: expr(col("meter_id"), "=", inp("meter_id")),
       sort: [{ sortBy: "read_at", dir: "desc" }],
       as: "rows",
+      mock: {
+        "lists own readings": c.array([
+          { id: 10, meter_id: 3, value: 1250 },
+          { id: 9, meter_id: 3, value: 1200 },
+        ]),
+        "empty when no readings": c.array([]),
+      },
     }),
   ],
   response: ref("rows"),
+  tests: [
+    {
+      name: "lists own readings",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_equal(resp("0.id"), c.int(10)), expect.to_equal(resp("1.value"), c.int(1200))],
+    },
+    { name: "empty when no readings", input: { meter_id: c.int(3) }, expect: [expect.to_be_empty(resp())] },
+    {
+      name: "other household is not found",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
 });
-
-const ownMeter: MeterGuardMock = { me: { id: 1, household_id: 1 }, meter: { id: 3, household_id: 1, rollover_digits: 5 } };
 const newReading = { meter_id: c.int(3), value: c.decimal(1200), read_at: c.int(1767225600000) };
 
 export const createReading = query({
@@ -129,7 +169,7 @@ export const listFlaggedReadings = query({
   ],
 });
 
-type ReadingMock = MeterGuardMock & { reading: Record<string, string | number | null> };
+type ReadingMock = MeterGuardMock & { reading: Record<string, unknown> };
 
 const readingGuard = (mocks: Record<string, ReadingMock>) =>
   statements(
@@ -152,6 +192,17 @@ const ownReading: ReadingMock = { me: { id: 1, household_id: 1 }, meter: { id: 3
 const otherMeter: ReadingMock = { ...ownReading, reading: { ...READING, meter_id: 4 } };
 const otherHousehold: ReadingMock = { ...ownReading, meter: { id: 3, household_id: 2 } };
 const readingInput = { meter_id: c.int(3), reading_id: c.int(9) };
+
+const PHOTO = { path: "/vault/abc/dial.jpg", name: "dial.jpg", type: "image", access: "private" };
+const withPhoto: ReadingMock = { ...ownReading, reading: { ...READING, photo: PHOTO } };
+
+const deleteOldPhoto = (mock: Record<string, ReturnType<typeof c.null>>) =>
+  statements(
+    s.conditional({
+      when: expr(ref("reading.photo.path", { safe: true }), "!=", c.null()),
+      then: [annotate(s.storage.delete_file({ pathname: ref("reading.photo.path") }), { mock })],
+    }),
+  );
 
 export const dismissReading = query({
   name: "meters/{meter_id}/readings/{reading_id}/dismiss",
@@ -267,10 +318,12 @@ export const deleteReading = query({
   stack: [
     ...readingGuard({
       "deletes own reading": ownReading,
+      "deletes photo with reading": withPhoto,
       "reading on another meter is not found": otherMeter,
       "other household is not found": otherHousehold,
     }),
     s.db.del({ table: readings, fieldValue: inp("reading_id"), mock: { "deletes own reading": c.null() } }),
+    ...deleteOldPhoto({ "deletes photo with reading": c.null() }),
   ],
   response: ref("reading"),
   tests: [
@@ -280,9 +333,160 @@ export const deleteReading = query({
       expect: [expect.to_equal(resp("id"), c.int(9))],
     },
     {
+      name: "deletes photo with reading",
+      input: readingInput,
+      expect: [expect.to_equal(resp("photo.path"), c.text(PHOTO.path))],
+    },
+    {
       name: "reading on another meter is not found",
       input: readingInput,
       expect: [expect.to_throw(c.text("Reading not found."))],
+    },
+    {
+      name: "other household is not found",
+      input: readingInput,
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
+});
+
+const TINY_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const photoInput = { ...readingInput, photo: c.text(TINY_PNG) };
+const STORED = { ...PHOTO, name: "new.jpg", path: "/vault/def/new.jpg" };
+
+export const uploadReadingPhoto = query({
+  name: "meters/{meter_id}/readings/{reading_id}/photo",
+  verb: "POST",
+  apiGroup: readingsApi,
+  auth: users,
+  input: {
+    meter_id: input.int({ required: true }),
+    reading_id: input.int({ required: true }),
+    photo: input.file({ required: true }),
+  },
+  stack: [
+    ...readingGuard({
+      "attaches photo": ownReading,
+      "replaces old photo": withPhoto,
+      "reading on another meter is not found": otherMeter,
+      "other household is not found": otherHousehold,
+    }),
+    annotate(s.storage.create_image({ value: inp("photo"), access: "private", as: "image" }), {
+      mock: { "attaches photo": c.obj(STORED), "replaces old photo": c.obj(STORED) },
+    }),
+    s.db.edit({
+      table: readings,
+      fieldValue: inp("reading_id"),
+      row: { photo: ref("image") },
+      as: "updated",
+      mock: {
+        "attaches photo": c.obj({ ...READING, photo: STORED }),
+        "replaces old photo": c.obj({ ...READING, photo: STORED }),
+      },
+    }),
+    ...deleteOldPhoto({ "replaces old photo": c.null() }),
+  ],
+  response: ref("updated"),
+  tests: [
+    {
+      name: "attaches photo",
+      input: photoInput,
+      expect: [expect.to_equal(resp("photo.path"), c.text(STORED.path))],
+    },
+    {
+      name: "replaces old photo",
+      input: photoInput,
+      expect: [expect.to_equal(resp("photo.name"), c.text(STORED.name))],
+    },
+    {
+      name: "reading on another meter is not found",
+      input: photoInput,
+      expect: [expect.to_throw(c.text("Reading not found."))],
+    },
+    {
+      name: "other household is not found",
+      input: photoInput,
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
+});
+
+const requirePhoto = guard.require(expr(ref("reading.photo.path", { safe: true }), "!=", c.null()), {
+  errorType: "notfound",
+  message: "Photo not found.",
+});
+
+export const getReadingPhoto = query({
+  name: "meters/{meter_id}/readings/{reading_id}/photo",
+  verb: "GET",
+  apiGroup: readingsApi,
+  auth: users,
+  input: { meter_id: input.int({ required: true }), reading_id: input.int({ required: true }) },
+  stack: [
+    ...readingGuard({
+      "signs photo url": withPhoto,
+      "reading without photo is not found": ownReading,
+      "other household is not found": otherHousehold,
+    }),
+    requirePhoto,
+    annotate(s.storage.sign_private_url({ pathname: ref("reading.photo.path"), ttl: c.int(600), as: "url" }), {
+      mock: { "signs photo url": c.text("https://files.example/dial.jpg?sig=1") },
+    }),
+  ],
+  response: { url: ref("url") },
+  tests: [
+    {
+      name: "signs photo url",
+      input: readingInput,
+      expect: [expect.to_start_with(resp("url"), c.text("https://"))],
+    },
+    {
+      name: "reading without photo is not found",
+      input: readingInput,
+      expect: [expect.to_throw(c.text("Photo not found."))],
+    },
+    {
+      name: "other household is not found",
+      input: readingInput,
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
+});
+
+export const deleteReadingPhoto = query({
+  name: "meters/{meter_id}/readings/{reading_id}/photo",
+  verb: "DELETE",
+  apiGroup: readingsApi,
+  auth: users,
+  input: { meter_id: input.int({ required: true }), reading_id: input.int({ required: true }) },
+  stack: [
+    ...readingGuard({
+      "removes photo": withPhoto,
+      "reading without photo is not found": ownReading,
+      "other household is not found": otherHousehold,
+    }),
+    requirePhoto,
+    s.db.edit({
+      table: readings,
+      fieldValue: inp("reading_id"),
+      row: { photo: c.null() },
+      as: "updated",
+      mock: { "removes photo": c.obj({ ...READING, photo: null }) },
+    }),
+    annotate(s.storage.delete_file({ pathname: ref("reading.photo.path") }), { mock: { "removes photo": c.null() } }),
+  ],
+  response: ref("updated"),
+  tests: [
+    {
+      name: "removes photo",
+      input: readingInput,
+      expect: [expect.to_be_null(resp("photo"))],
+    },
+    {
+      name: "reading without photo is not found",
+      input: readingInput,
+      expect: [expect.to_throw(c.text("Photo not found."))],
     },
     {
       name: "other household is not found",

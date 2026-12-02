@@ -8,11 +8,13 @@ Built so far: signup (creates a household), login, household members, meters, re
 (flagged on entry and rechecked weekly when they drop or spike), tariffs, billing periods,
 and daily usage with a cost estimate from the active tariff. The dashboard shows each
 meter's last reading and this month's usage; a meter's page charts daily usage and lists
-its readings, and links to an editor for its tariffs and a list of its bills, each
-compared with the cost estimated for the same dates. Flagged readings across the household
-are reviewed on one page: keep one (it is not flagged again) or delete it. The household
-page renames the household, lists its members, invites a new one with a password you pass
-on, and removes one; each member changes their own password there.
+its readings, each with an optional photo of the dial (stored private, shown through a
+short-lived signed URL), and links to an editor for its tariffs and a list of its bills,
+each compared with the cost estimated for the same dates. Flagged readings across the
+household are reviewed on one page, next to the photo when there is one: keep one (it is
+not flagged again) or delete it. The household page renames the household, lists its
+members, invites a new one with a password you pass on, and removes one; each member
+changes their own password there.
 
 The backend is TypeScript in [`xano/`](xano/), authored with the
 [Xano SDK](https://github.com/xano-sdk/sdk) and run on the Xano Engine. The frontend is

@@ -1,19 +1,23 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Pencil, Trash2, TriangleAlert, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Camera, Check, ImagePlus, Pencil, Trash2, TriangleAlert, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ReadingPhoto } from "@/components/reading-photo";
 import {
   createReadingRequest,
   deleteReadingRequest,
   fetchReadings,
   updateReadingRequest,
+  uploadReadingPhotoRequest,
   type Meter,
   type Reading,
 } from "@/lib/api";
 import { useEnteredBy } from "@/lib/members";
+
+const failed = (err: unknown) => (err instanceof Error ? err.message : "Request failed");
 
 function toLocalInput(ms: number) {
   const d = new Date(ms);
@@ -27,12 +31,17 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: number; value: string; read_at: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [attaching, setAttaching] = useState<number | null>(null);
+  const attachInput = useRef<HTMLInputElement>(null);
+  const attachTo = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     try {
       setReadings(await fetchReadings(meter.id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setError(failed(err));
     }
   }, [meter.id]);
 
@@ -45,8 +54,10 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
+    const photo = data.get("photo");
     setError(null);
     setNotice(null);
+    setSaving(true);
     try {
       const reading = await createReadingRequest({
         meter_id: meter.id,
@@ -56,11 +67,46 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
       if (reading.flagged) setNotice(`Saved, but flagged: ${reading.flag_reason}`);
       form.reset();
       onSaved();
+      if (photo instanceof File && photo.size > 0) {
+        try {
+          await uploadReadingPhotoRequest(meter.id, reading.id, photo);
+        } catch (err) {
+          setError(`Reading saved, but the photo did not upload: ${failed(err)}`);
+        }
+      }
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setError(failed(err));
+    } finally {
+      setSaving(false);
     }
   }
+
+  function pickPhoto(readingId: number) {
+    attachTo.current = readingId;
+    attachInput.current?.click();
+  }
+
+  async function attach(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const readingId = attachTo.current;
+    e.target.value = "";
+    if (!file || readingId === null) return;
+    setError(null);
+    setNotice(null);
+    setAttaching(readingId);
+    try {
+      await uploadReadingPhotoRequest(meter.id, readingId, file);
+      await load();
+      setViewing(readingId);
+    } catch (err) {
+      setError(failed(err));
+    } finally {
+      setAttaching(null);
+    }
+  }
+
+  const viewed = readings.find((r) => r.id === viewing);
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -77,7 +123,7 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
       onSaved();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setError(failed(err));
     }
   }
 
@@ -90,7 +136,7 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
       onSaved();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setError(failed(err));
     }
   }
 
@@ -119,13 +165,31 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
                 required
               />
             </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="photo">Photo of the dial (optional)</Label>
+              <Input id="photo" name="photo" type="file" accept="image/*" />
+            </div>
             <div className="sm:col-span-2">
-              <Button type="submit">Save reading</Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving..." : "Save reading"}
+              </Button>
             </div>
           </form>
         </CardContent>
       </Card>
       <h2 className="text-lg font-semibold tracking-tight">Readings</h2>
+      {viewed && (
+        <ReadingPhoto
+          meterId={meter.id}
+          reading={viewed}
+          unit={meter.unit}
+          onClose={() => setViewing(null)}
+          onRemoved={() => {
+            setViewing(null);
+            void load();
+          }}
+        />
+      )}
       <table className="w-full text-sm">
         <thead className="text-muted-foreground text-left">
           <tr>
@@ -133,6 +197,7 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
             <th className="py-2 text-right font-medium">Value</th>
             <th className="py-2 pl-4 font-medium">Entered by</th>
             <th className="py-2 pl-4 font-medium">Status</th>
+            <th className="py-2 pl-4 font-medium">Photo</th>
             <th className="py-2" />
           </tr>
         </thead>
@@ -165,6 +230,7 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
                 </td>
                 <td className="text-muted-foreground py-2 pl-4">{enteredBy(r.entered_by)}</td>
                 <td className="py-2 pl-4" />
+                <td className="py-2 pl-4" />
                 <td className="py-2 text-right whitespace-nowrap">
                   <Button form="edit-reading" type="submit" variant="ghost" size="icon" aria-label="Save reading">
                     <Check />
@@ -189,6 +255,29 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
                     </span>
                   )}
                 </td>
+                <td className="py-2 pl-4">
+                  {r.photo?.path ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setViewing(viewing === r.id ? null : r.id)}
+                      aria-label="View photo"
+                      aria-pressed={viewing === r.id}
+                    >
+                      <Camera />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => pickPhoto(r.id)}
+                      disabled={attaching !== null}
+                      aria-label="Attach photo"
+                    >
+                      <ImagePlus className={attaching === r.id ? "animate-pulse" : undefined} />
+                    </Button>
+                  )}
+                </td>
                 <td className="py-2 text-right whitespace-nowrap">
                   <Button
                     variant="ghost"
@@ -210,6 +299,7 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
         </tbody>
       </table>
       <form id="edit-reading" onSubmit={save} />
+      <input ref={attachInput} type="file" accept="image/*" hidden onChange={attach} />
       {readings.length === 0 && <p className="text-muted-foreground text-sm">No readings yet.</p>}
     </div>
   );

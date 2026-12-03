@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Camera, Check, ImagePlus, Pencil, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, ImagePlus, Pencil, Trash2, TriangleAlert, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ReadingPhoto } from "@/components/reading-photo";
+import { ReadingPhoto, ReadingThumbnail } from "@/components/reading-photo";
 import {
   createReadingRequest,
   deleteReadingRequest,
@@ -260,11 +260,12 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
                     <Button
                       variant="ghost"
                       size="icon"
+                      className="size-10 p-1"
                       onClick={() => setViewing(viewing === r.id ? null : r.id)}
                       aria-label="View photo"
                       aria-pressed={viewing === r.id}
                     >
-                      <Camera />
+                      <ReadingThumbnail meterId={meter.id} readingId={r.id} />
                     </Button>
                   ) : (
                     <Button

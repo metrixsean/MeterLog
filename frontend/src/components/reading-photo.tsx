@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trash2, X } from "lucide-react";
+import { Camera, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,5 +77,25 @@ export function ReadingPhoto({
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+export function ReadingThumbnail({ meterId, readingId }: { meterId: number; readingId: number }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    fetchReadingPhotoUrl(meterId, readingId)
+      .then((res) => current && setUrl(String(res.url)))
+      .catch(() => current && setUrl(null));
+    return () => {
+      current = false;
+    };
+  }, [meterId, readingId]);
+
+  return url ? (
+    <img src={url} alt="" className="bg-muted size-8 rounded object-cover" />
+  ) : (
+    <Camera className="size-4" />
   );
 }

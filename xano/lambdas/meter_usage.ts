@@ -17,12 +17,13 @@ export default function ({ $input, $var }: AmbientBindings) {
     ? Math.min((end - start) / DAY + 1, MAX_DAYS)
     : 0;
 
-  const all: { value: number; read_at: number; flagged: boolean; dismissed: boolean }[] = ($var.history ?? [])
-    .map((r: { value: unknown; read_at: unknown; flagged: unknown; dismissed: unknown }) => ({
+  const all: { value: number; read_at: number; flagged: boolean; dismissed: boolean; has_photo: boolean }[] = ($var.history ?? [])
+    .map((r: { value: unknown; read_at: unknown; flagged: unknown; dismissed: unknown; photo: { path?: unknown } | null }) => ({
       value: Number(r.value),
       read_at: Number(r.read_at),
       flagged: Boolean(r.flagged),
       dismissed: Boolean(r.dismissed),
+      has_photo: Boolean(r.photo?.path),
     }))
     .sort((a: { read_at: number }, b: { read_at: number }) => a.read_at - b.read_at);
   const good = all.filter((r) => !r.flagged);
@@ -79,6 +80,8 @@ export default function ({ $input, $var }: AmbientBindings) {
     days,
     total_usage: round(totalUsage, 3),
     total_cost: pricedDays ? round(totalCost, 2) : null,
-    last_reading: last ? { value: last.value, read_at: last.read_at, flagged: last.flagged } : null,
+    last_reading: last
+      ? { value: last.value, read_at: last.read_at, flagged: last.flagged, has_photo: last.has_photo }
+      : null,
   };
 }

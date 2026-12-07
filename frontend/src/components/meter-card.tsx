@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Camera, TriangleAlert } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchUsage, type Meter, type Usage } from "@/lib/api";
@@ -43,6 +43,7 @@ export function MeterCard({ meter }: { meter: Meter }) {
                     <p className="flex items-center gap-1 font-medium tabular-nums">
                       {formatAmount(last.value)}
                       {last.flagged && <TriangleAlert className="text-destructive size-4" aria-label="Flagged" />}
+                      {last.has_photo && <Camera className="text-muted-foreground size-4" aria-label="Has photo" />}
                     </p>
                     <p className="text-muted-foreground text-xs">{new Date(last.read_at).toLocaleDateString()}</p>
                   </>

@@ -10,7 +10,7 @@ export type MeterUsage = {
   days: UsageDay[];
   total_usage: number;
   total_cost: number | null;
-  last_reading: { value: number; read_at: number; flagged: boolean } | null;
+  last_reading: { value: number; read_at: number; flagged: boolean; has_photo: boolean } | null;
 };
 
 const span = (from: string, to: string, digits = 5) => ({
@@ -20,11 +20,12 @@ const span = (from: string, to: string, digits = 5) => ({
   to: c.text(to),
 });
 
-const reading = (value: number, read_at: number, flagged = false, dismissed = false) => ({
+const reading = (value: number, read_at: number, flagged = false, dismissed = false, photo: object | null = null) => ({
   value,
   read_at,
   flagged,
   dismissed,
+  photo,
 });
 
 export const meterUsage = defineFunction({
@@ -40,7 +41,7 @@ export const meterUsage = defineFunction({
       table: readings,
       where: expr(col("meter_id"), "=", inp("meter_id")),
       sort: [{ sortBy: "read_at", dir: "asc" }],
-      output: ["value", "read_at", "flagged", "dismissed"],
+      output: ["value", "read_at", "flagged", "dismissed", "photo"],
       as: "history",
       mock: {
         "spreads usage across days": c.array([reading(100, JAN1), reading(120, JAN1 + 2 * DAY)]),
@@ -48,7 +49,7 @@ export const meterUsage = defineFunction({
         "skips flagged readings": c.array([
           reading(100, JAN1),
           reading(50, JAN1 + DAY, true),
-          reading(110, JAN1 + 2 * DAY),
+          reading(110, JAN1 + 2 * DAY, false, false, { path: "/vault/dial.jpg" }),
         ]),
         "no readings leaves usage empty": c.array([]),
         "dismissed reading resets the baseline": c.array([
@@ -98,6 +99,7 @@ export const meterUsage = defineFunction({
       expect: [
         expect.to_equal(resp("days.0.usage"), c.decimal(5)),
         expect.to_equal(resp("last_reading.value"), c.decimal(110)),
+        expect.to_be_true(resp("last_reading.has_photo")),
       ],
     },
     {

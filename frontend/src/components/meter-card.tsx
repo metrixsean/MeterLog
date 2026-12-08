@@ -3,7 +3,7 @@ import { Camera, TriangleAlert } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchUsage, type Meter, type Usage } from "@/lib/api";
-import { daysAgo, formatAmount, formatMoney, monthStart } from "@/lib/format";
+import { daysAgo, formatAmount, formatMoney, meterName, monthStart } from "@/lib/format";
 
 export function MeterCard({ meter }: { meter: Meter }) {
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -25,8 +25,9 @@ export function MeterCard({ meter }: { meter: Meter }) {
     <a href={`#/meters/${meter.id}`} className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
       <Card className="hover:bg-accent h-full">
         <CardHeader>
-          <CardTitle className="capitalize">{meter.kind}</CardTitle>
+          <CardTitle>{meterName(meter.name, meter.kind)}</CardTitle>
           <CardDescription>
+            {meter.name && <span className="capitalize">{meter.kind}, </span>}
             {meter.unit}
             {meter.serial && ` / ${meter.serial}`}
           </CardDescription>

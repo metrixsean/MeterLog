@@ -22,6 +22,7 @@ export const meters = table({
   name: "meters",
   schema: {
     household_id: f.tableRef(households),
+    name: f.text(),
     kind: f.enum(["electric", "gas", "water"], { required: true }),
     unit: f.text({ required: true }),
     serial: f.text(),

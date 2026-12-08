@@ -15,7 +15,7 @@ import {
   type Tariff,
   type UpdateTariffBody,
 } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, meterName } from "@/lib/format";
 import { navigate } from "@/lib/route";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : "Request failed");
@@ -168,7 +168,7 @@ export function TariffsEditor({ meterId }: { meterId: number }) {
           <ArrowLeft />
         </Button>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Tariffs{meter && <span className="text-muted-foreground capitalize"> / {meter.kind}</span>}
+          Tariffs{meter && <span className="text-muted-foreground"> / {meterName(meter.name, meter.kind)}</span>}
         </h1>
       </div>
       {error && <p className="text-destructive text-sm">{error}</p>}

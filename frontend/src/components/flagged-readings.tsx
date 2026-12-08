@@ -10,7 +10,7 @@ import {
   fetchFlaggedReadings,
   type FlaggedReading,
 } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, meterName } from "@/lib/format";
 import { useEnteredBy } from "@/lib/members";
 import { navigate } from "@/lib/route";
 
@@ -71,8 +71,8 @@ export function FlaggedReadings() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-baseline justify-between gap-4">
-                <a href={`#/meters/${r.meter_id}`} className="capitalize hover:underline">
-                  {String(r.meter_kind)}
+                <a href={`#/meters/${r.meter_id}`} className="hover:underline">
+                  {meterName(r.meter_name, r.meter_kind)}
                 </a>
                 <span className="tabular-nums">
                   {formatAmount(r.value)} {String(r.meter_unit)}

@@ -2,7 +2,7 @@ import {
   apiGroup, query, input, s, ref, inp, auth, c, col, expr, guard, statements, expect, resp,
 } from "@xano/sdk";
 import { billingPeriods, meters, users } from "../tables.js";
-import { meterGuard } from "./meter_guard.js";
+import { mockedMeterGuard } from "./meter_guard.js";
 import { periodSummary } from "../functions/period_summary.js";
 
 export const billingApi = apiGroup({ name: "billing", canonical: "billing" });
@@ -43,6 +43,15 @@ const ownHousehold: GuardMock = {
   meter: { id: 3, household_id: 1, rollover_digits: 5 },
 };
 const otherHousehold: GuardMock = { ...ownHousehold, meter: { id: 3, household_id: 2, rollover_digits: 5 } };
+const ownMeter = { me: ownHousehold.me, meter: ownHousehold.meter };
+const otherMeter = { ...ownMeter, meter: otherHousehold.meter };
+
+const createInput = (end_date: string) => ({
+  meter_id: c.int(3),
+  start_date: c.text("2026-01-01"),
+  end_date: c.text(end_date),
+  billed_amount: c.decimal(120),
+});
 
 const editInput = (end_date: string) => ({
   period_id: c.int(4),
@@ -58,15 +67,31 @@ export const listBillingPeriods = query({
   auth: users,
   input: { meter_id: input.int({ required: true }) },
   stack: [
-    ...meterGuard,
+    ...mockedMeterGuard({
+      "lists own meter periods": ownMeter,
+      "other household is not found": otherMeter,
+    }),
     s.db.query({
       table: billingPeriods,
       where: expr(col("meter_id"), "=", inp("meter_id")),
       sort: [{ sortBy: "start_date", dir: "desc" }],
       as: "rows",
+      mock: { "lists own meter periods": c.array([PERIOD]) },
     }),
   ],
   response: ref("rows"),
+  tests: [
+    {
+      name: "lists own meter periods",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_equal(resp("0.id"), c.int(4))],
+    },
+    {
+      name: "other household is not found",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
 });
 
 export const createBillingPeriod = query({
@@ -76,7 +101,11 @@ export const createBillingPeriod = query({
   auth: users,
   input: { meter_id: input.int({ required: true }), ...fields },
   stack: [
-    ...meterGuard,
+    ...mockedMeterGuard({
+      "creates period on own meter": ownMeter,
+      "other household is not found": otherMeter,
+      "rejects end before start": ownMeter,
+    }),
     validRange,
     s.db.add({
       table: billingPeriods,
@@ -87,9 +116,27 @@ export const createBillingPeriod = query({
         billed_amount: inp("billed_amount"),
       },
       as: "period",
+      mock: { "creates period on own meter": c.obj(PERIOD) },
     }),
   ],
   response: ref("period"),
+  tests: [
+    {
+      name: "creates period on own meter",
+      input: createInput("2026-03-31"),
+      expect: [expect.to_equal(resp("meter_id"), c.int(3))],
+    },
+    {
+      name: "other household is not found",
+      input: createInput("2026-03-31"),
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+    {
+      name: "rejects end before start",
+      input: createInput("2025-12-31"),
+      expect: [expect.to_throw(c.text("end_date is before start_date."))],
+    },
+  ],
 });
 
 export const updateBillingPeriod = query({

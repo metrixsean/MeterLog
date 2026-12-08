@@ -224,6 +224,7 @@ export type RouteInputs = {
     user_id: number;
   };
   "POST create_meter": {
+    name: string;
     kind: "electric" | "gas" | "water";
     unit: string;
     serial?: string;
@@ -238,6 +239,7 @@ export type RouteInputs = {
   };
   "PATCH meters/{meter_id}": {
     meter_id: number;
+    name: string;
     unit: string;
     serial?: string;
     rollover_digits: number;

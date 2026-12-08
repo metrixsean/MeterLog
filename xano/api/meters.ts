@@ -1,6 +1,6 @@
-import { apiGroup, query, input, s, ref, inp, auth, c, col, expr, annotate, expect, resp } from "@xano/sdk";
+import { apiGroup, query, input, s, ref, inp, auth, c, col, expr, annotate, expect, resp, guard, statements } from "@xano/sdk";
 import { billingPeriods, meters, readings, tariffs, users } from "../tables.js";
-import { meterGuard, mockedMeterGuard, type MeterGuardMock } from "./meter_guard.js";
+import { mockedMeterGuard, type MeterGuardMock } from "./meter_guard.js";
 
 export const metersApi = apiGroup({ name: "meters", canonical: "meters" });
 
@@ -21,33 +21,85 @@ export const listMeters = query({
   response: ref("rows"),
 });
 
+const nameInput = () => input.text({ required: true, methods: ["trim", "min:1", "max:60"] });
+
+const nameFree = (where: ReturnType<typeof expr>[], mock: Record<string, boolean>) =>
+  statements(
+    s.db.query({
+      table: meters,
+      where: [expr(col("household_id"), "=", ref("me.household_id")), expr(col("name"), "=", inp("name")), ...where],
+      returnType: "exists",
+      as: "name_taken",
+      mock: Object.fromEntries(Object.entries(mock).map(([test, taken]) => [test, c.bool(taken)])),
+    }),
+    guard.require(expr(ref("name_taken"), "=", c.bool(false)), {
+      errorType: "badrequest",
+      message: "Another meter already has that name.",
+    }),
+  );
+
+const METER = { id: 3, household_id: 1, name: "Kitchen", kind: "electric", unit: "kWh", serial: "A1", rollover_digits: 5 };
+const ME = { id: 1, household_id: 1 };
+const newMeter = {
+  name: c.text("Kitchen"),
+  kind: c.text("electric"),
+  unit: c.text("kWh"),
+  serial: c.text("A1"),
+  rollover_digits: c.int(5),
+};
+
 export const createMeter = query({
   name: "create_meter",
   verb: "POST",
   apiGroup: metersApi,
   auth: users,
   input: {
+    name: nameInput(),
     kind: input.enum(["electric", "gas", "water"], { required: true }),
     unit: input.text({ required: true }),
     serial: input.text(),
     rollover_digits: input.int({ required: true, min: 1, max: 12 }),
   },
   stack: [
-    s.db.get({ table: users, fieldName: "id", fieldValue: auth("id"), as: "me" }),
+    s.db.get({
+      table: users,
+      fieldName: "id",
+      fieldValue: auth("id"),
+      as: "me",
+      mock: { "creates named meter": c.obj(ME), "rejects duplicate name": c.obj(ME) },
+    }),
+    ...nameFree([], { "creates named meter": false, "rejects duplicate name": true }),
     s.db.add({
       table: meters,
       row: {
         household_id: ref("me.household_id"),
+        name: inp("name"),
         kind: inp("kind"),
         unit: inp("unit"),
         serial: inp("serial"),
         rollover_digits: inp("rollover_digits"),
       },
       as: "meter",
+      mock: { "creates named meter": c.obj(METER) },
     }),
   ],
   response: ref("meter"),
+  tests: [
+    {
+      name: "creates named meter",
+      input: newMeter,
+      expect: [expect.to_equal(resp("name"), c.text("Kitchen"))],
+    },
+    {
+      name: "rejects duplicate name",
+      input: newMeter,
+      expect: [expect.to_throw(c.text("already has that name"))],
+    },
+  ],
 });
+
+const ownMeter: MeterGuardMock = { me: ME, meter: METER };
+const otherHousehold: MeterGuardMock = { ...ownMeter, meter: { ...METER, household_id: 2 } };
 
 export const getMeter = query({
   name: "meters/{meter_id}",
@@ -55,14 +107,34 @@ export const getMeter = query({
   apiGroup: metersApi,
   auth: users,
   input: { meter_id: input.int({ required: true }) },
-  stack: [...meterGuard],
+  stack: [
+    ...mockedMeterGuard({
+      "returns own meter": ownMeter,
+      "other household is not found": otherHousehold,
+    }),
+  ],
   response: ref("meter"),
+  tests: [
+    {
+      name: "returns own meter",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_equal(resp("name"), c.text("Kitchen"))],
+    },
+    {
+      name: "other household is not found",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
 });
 
-const METER = { id: 3, household_id: 1, kind: "electric", unit: "kWh", serial: "A1", rollover_digits: 5 };
-const ownMeter: MeterGuardMock = { me: { id: 1, household_id: 1 }, meter: METER };
-const otherHousehold: MeterGuardMock = { ...ownMeter, meter: { ...METER, household_id: 2 } };
-const editInput = { meter_id: c.int(3), unit: c.text("kWh"), serial: c.text("B2"), rollover_digits: c.int(6) };
+const editInput = {
+  meter_id: c.int(3),
+  name: c.text("Garage"),
+  unit: c.text("kWh"),
+  serial: c.text("B2"),
+  rollover_digits: c.int(6),
+};
 
 export const updateMeter = query({
   name: "meters/{meter_id}",
@@ -71,6 +143,7 @@ export const updateMeter = query({
   auth: users,
   input: {
     meter_id: input.int({ required: true }),
+    name: nameInput(),
     unit: input.text({ required: true }),
     serial: input.text(),
     rollover_digits: input.int({ required: true, min: 1, max: 12 }),
@@ -78,14 +151,24 @@ export const updateMeter = query({
   stack: [
     ...mockedMeterGuard({
       "updates own meter": ownMeter,
+      "rejects duplicate name": ownMeter,
       "other household is not found": otherHousehold,
+    }),
+    ...nameFree([expr(col("id"), "!=", inp("meter_id"))], {
+      "updates own meter": false,
+      "rejects duplicate name": true,
     }),
     s.db.edit({
       table: meters,
       fieldValue: inp("meter_id"),
-      row: { unit: inp("unit"), serial: inp("serial"), rollover_digits: inp("rollover_digits") },
+      row: {
+        name: inp("name"),
+        unit: inp("unit"),
+        serial: inp("serial"),
+        rollover_digits: inp("rollover_digits"),
+      },
       as: "updated",
-      mock: { "updates own meter": c.obj({ ...METER, serial: "B2", rollover_digits: 6 }) },
+      mock: { "updates own meter": c.obj({ ...METER, name: "Garage", serial: "B2", rollover_digits: 6 }) },
     }),
   ],
   response: ref("updated"),
@@ -93,7 +176,16 @@ export const updateMeter = query({
     {
       name: "updates own meter",
       input: editInput,
-      expect: [expect.to_equal(resp("rollover_digits"), c.int(6)), expect.to_equal(resp("serial"), c.text("B2"))],
+      expect: [
+        expect.to_equal(resp("name"), c.text("Garage")),
+        expect.to_equal(resp("rollover_digits"), c.int(6)),
+        expect.to_equal(resp("serial"), c.text("B2")),
+      ],
+    },
+    {
+      name: "rejects duplicate name",
+      input: editInput,
+      expect: [expect.to_throw(c.text("already has that name"))],
     },
     {
       name: "other household is not found",

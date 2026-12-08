@@ -4,17 +4,17 @@ Log your electricity, gas and water meter readings and see what you use. A house
 adds its meters, records readings by hand, and enters the tariff from each bill; the
 app works out consumption and estimates cost.
 
-Built so far: signup (creates a household), login, household members, meters, readings
-(flagged on entry and rechecked weekly when they drop or spike), tariffs, billing periods,
-and daily usage with a cost estimate from the active tariff. The dashboard shows each
-meter's last reading and this month's usage; a meter's page charts daily usage and lists
-its readings, each with an optional photo of the dial (stored private, shown through a
-short-lived signed URL), and links to an editor for its tariffs and a list of its bills,
-each compared with the cost estimated for the same dates. Flagged readings across the
-household are reviewed on one page, next to the photo when there is one: keep one (it is
-not flagged again) or delete it. The household page renames the household, lists its
-members, invites a new one with a password you pass on, and removes one; each member
-changes their own password there.
+Built so far: signup (creates a household), login, household members, meters (each named,
+unique within the household), readings (flagged on entry and rechecked weekly when they
+drop or spike), tariffs, billing periods, and daily usage with a cost estimate from the
+active tariff. The dashboard shows each meter by name with its last reading and this
+month's usage; a meter's page charts daily usage and lists its readings, each with an
+optional photo of the dial (stored private, shown through a short-lived signed URL), and
+links to an editor for its tariffs and a list of its bills, each compared with the cost
+estimated for the same dates. Flagged readings across the household are reviewed on one
+page, next to the photo when there is one: keep one (it is not flagged again) or delete
+it. The household page renames the household, lists its members, invites a new one with a
+password you pass on, and removes one; each member changes their own password there.
 
 The backend is TypeScript in [`xano/`](xano/), authored with the
 [Xano SDK](https://github.com/xano-sdk/sdk) and run on the Xano Engine. The frontend is

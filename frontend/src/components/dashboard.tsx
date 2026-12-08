@@ -34,6 +34,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     setError(null);
     try {
       await createMeter({
+        name: String(data.get("name")),
         kind: String(data.get("kind")) as (typeof KINDS)[number],
         unit: String(data.get("unit")),
         rollover_digits: Number(data.get("rollover_digits")),
@@ -86,6 +87,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         </CardHeader>
         <CardContent>
           <form onSubmit={add} className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="name">Name</Label>
+              <Input id="name" name="name" placeholder="Kitchen electric" maxLength={60} required />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="kind">Kind</Label>
               <select

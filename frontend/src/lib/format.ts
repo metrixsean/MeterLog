@@ -23,3 +23,9 @@ export const formatMoney = (n: number) => money.format(n);
 export function formatDay(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+export function meterName(name: unknown, kind: unknown) {
+  if (typeof name === "string" && name) return name;
+  const k = String(kind);
+  return k.charAt(0).toUpperCase() + k.slice(1);
+}

@@ -15,7 +15,7 @@ import {
   type MeterRow,
   type Usage,
 } from "@/lib/api";
-import { daysAgo, formatAmount, formatMoney } from "@/lib/format";
+import { daysAgo, formatAmount, formatMoney, meterName } from "@/lib/format";
 import { navigate } from "@/lib/route";
 
 const RANGES = [30, 90] as const;
@@ -57,6 +57,7 @@ export function MeterDetail({ id }: { id: number }) {
     setBusy(true);
     try {
       const updated = await updateMeterRequest(id, {
+        name: String(data.get("name")),
         unit: String(data.get("unit")),
         rollover_digits: Number(data.get("rollover_digits")),
         ...(serial && { serial }),
@@ -73,7 +74,7 @@ export function MeterDetail({ id }: { id: number }) {
 
   async function remove() {
     if (!meter) return;
-    if (!window.confirm(`Delete this ${meter.kind} meter with all its readings, tariffs and bills?`)) return;
+    if (!window.confirm(`Delete ${meterName(meter.name, meter.kind)} with all its readings, tariffs and bills?`)) return;
     setError(null);
     setBusy(true);
     try {
@@ -108,8 +109,9 @@ export function MeterDetail({ id }: { id: number }) {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         {back}
-        <h1 className="text-2xl font-semibold tracking-tight capitalize">{meter.kind}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{meterName(meter.name, meter.kind)}</h1>
         <span className="text-muted-foreground text-sm">
+          {meter.name && <span className="capitalize">{meter.kind}, </span>}
           {meter.unit}
           {meter.serial && ` / ${meter.serial}`}
         </span>
@@ -137,7 +139,11 @@ export function MeterDetail({ id }: { id: number }) {
             <CardTitle>Edit meter</CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={save} className="grid gap-4 sm:grid-cols-3">
+            <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" name="name" defaultValue={meter.name ?? ""} maxLength={60} required />
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="unit">Unit</Label>
                 <Input id="unit" name="unit" defaultValue={meter.unit} required />
@@ -158,7 +164,7 @@ export function MeterDetail({ id }: { id: number }) {
                   required
                 />
               </div>
-              <div className="flex gap-2 sm:col-span-3">
+              <div className="flex gap-2 sm:col-span-2">
                 <Button type="submit" disabled={busy}>Save</Button>
                 <Button type="button" variant="outline" onClick={() => setEditing(false)}>
                   Cancel

@@ -2,7 +2,7 @@ import {
   apiGroup, query, input, s, ref, inp, auth, c, col, expr, or, guard, statements, expect, resp,
 } from "@xano/sdk";
 import { meters, tariffs, users } from "../tables.js";
-import { meterGuard, mockedMeterGuard } from "./meter_guard.js";
+import { mockedMeterGuard } from "./meter_guard.js";
 
 export const tariffsApi = apiGroup({ name: "tariffs", canonical: "tariffs" });
 
@@ -41,6 +41,7 @@ const ownHousehold: GuardMock = { me: { id: 1, household_id: 1 }, tariff: TARIFF
 const otherHousehold: GuardMock = { ...ownHousehold, meter: { id: 3, household_id: 2 } };
 
 const ownMeter = { me: ownHousehold.me, meter: ownHousehold.meter };
+const otherMeter = { ...ownMeter, meter: otherHousehold.meter };
 
 const createInput = (valid_to: string | null) => ({
   meter_id: c.int(3),
@@ -65,15 +66,31 @@ export const listTariffs = query({
   auth: users,
   input: { meter_id: input.int({ required: true }) },
   stack: [
-    ...meterGuard,
+    ...mockedMeterGuard({
+      "lists own meter tariffs": ownMeter,
+      "other household is not found": otherMeter,
+    }),
     s.db.query({
       table: tariffs,
       where: expr(col("meter_id"), "=", inp("meter_id")),
       sort: [{ sortBy: "valid_from", dir: "desc" }],
       as: "rows",
+      mock: { "lists own meter tariffs": c.array([TARIFF]) },
     }),
   ],
   response: ref("rows"),
+  tests: [
+    {
+      name: "lists own meter tariffs",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_equal(resp("0.id"), c.int(7))],
+    },
+    {
+      name: "other household is not found",
+      input: { meter_id: c.int(3) },
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
 });
 
 export const createTariff = query({
@@ -85,7 +102,7 @@ export const createTariff = query({
   stack: [
     ...mockedMeterGuard({
       "creates tariff on own meter": ownMeter,
-      "other household is not found": { ...ownMeter, meter: { id: 3, household_id: 2 } },
+      "other household is not found": otherMeter,
       "rejects end before start": ownMeter,
     }),
     validRange,

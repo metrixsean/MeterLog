@@ -17,5 +17,3 @@ export const mockedMeterGuard = (mocks: Record<string, MeterGuardMock> = {}) => 
     }),
   );
 };
-
-export const meterGuard = mockedMeterGuard();

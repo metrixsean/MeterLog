@@ -27,7 +27,7 @@ export function ReadingPhoto({
     setUrl(null);
     setError(null);
     fetchReadingPhotoUrl(meterId, reading.id)
-      .then((res) => current && setUrl(String(res.url)))
+      .then((res) => current && setUrl(res.url))
       .catch((err) => current && setError(err instanceof Error ? err.message : "Request failed"));
     return () => {
       current = false;
@@ -86,7 +86,7 @@ export function ReadingThumbnail({ meterId, readingId }: { meterId: number; read
   useEffect(() => {
     let current = true;
     fetchReadingPhotoUrl(meterId, readingId)
-      .then((res) => current && setUrl(String(res.url)))
+      .then((res) => current && setUrl(res.url))
       .catch(() => current && setUrl(null));
     return () => {
       current = false;

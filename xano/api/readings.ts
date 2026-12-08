@@ -440,6 +440,7 @@ export const getReadingPhoto = query({
     }),
   ],
   response: { url: ref("url") },
+  responseShape: { url: "" as string },
   tests: [
     {
       name: "signs photo url",

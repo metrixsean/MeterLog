@@ -148,13 +148,14 @@ export const listFlaggedReadings = query({
         expr(col("meter_row.household_id"), "=", ref("me.household_id")),
       ],
       eval: [
+        { name: "meter_row.name", as: "meter_name" },
         { name: "meter_row.kind", as: "meter_kind" },
         { name: "meter_row.unit", as: "meter_unit" },
       ],
       sort: [{ sortBy: "read_at", dir: "desc" }],
       as: "rows",
       mock: {
-        "lists flagged readings": c.array([{ id: 9, meter_id: 3, flagged: true, meter_kind: "electric" }]),
+        "lists flagged readings": c.array([{ id: 9, meter_id: 3, flagged: true, meter_name: "Kitchen", meter_kind: "electric" }]),
         "empty when nothing flagged": c.array([]),
       },
     }),
@@ -163,7 +164,11 @@ export const listFlaggedReadings = query({
   tests: [
     {
       name: "lists flagged readings",
-      expect: [expect.to_equal(resp("0.id"), c.int(9)), expect.to_equal(resp("0.meter_kind"), c.text("electric"))],
+      expect: [
+        expect.to_equal(resp("0.id"), c.int(9)),
+        expect.to_equal(resp("0.meter_name"), c.text("Kitchen")),
+        expect.to_equal(resp("0.meter_kind"), c.text("electric")),
+      ],
     },
     { name: "empty when nothing flagged", expect: [expect.to_be_empty(resp())] },
   ],

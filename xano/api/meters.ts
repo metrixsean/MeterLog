@@ -14,7 +14,7 @@ export const listMeters = query({
     s.db.query({
       table: meters,
       where: expr(col("household_id"), "=", ref("me.household_id")),
-      sort: [{ sortBy: "created_at", dir: "asc" }],
+      sort: [{ sortBy: "name", dir: "asc" }],
       as: "rows",
     }),
   ],

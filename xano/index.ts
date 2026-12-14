@@ -13,6 +13,7 @@ import {
   deleteReading,
   uploadReadingPhoto,
   getReadingPhoto,
+  listReadingPhotos,
   deleteReadingPhoto,
 } from "./api/readings.js";
 import { tariffsApi, listTariffs, createTariff, updateTariff, deleteTariff } from "./api/tariffs.js";
@@ -41,7 +42,7 @@ export default workspace("meterlog")
     getHousehold, renameHousehold, removeMember,
     listMeters, createMeter, getMeter, updateMeter, deleteMeter,
     listReadings, createReading, listFlaggedReadings, dismissReading, updateReading, deleteReading,
-    uploadReadingPhoto, getReadingPhoto, deleteReadingPhoto,
+    uploadReadingPhoto, getReadingPhoto, listReadingPhotos, deleteReadingPhoto,
     listTariffs, createTariff, updateTariff, deleteTariff,
     getUsage,
     listBillingPeriods, createBillingPeriod, updateBillingPeriod, deleteBillingPeriod, getPeriodSummary,

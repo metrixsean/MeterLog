@@ -9,6 +9,7 @@ import { ReadingPhoto, ReadingThumbnail } from "@/components/reading-photo";
 import {
   createReadingRequest,
   deleteReadingRequest,
+  fetchReadingPhotoUrls,
   fetchReadings,
   updateReadingRequest,
   uploadReadingPhotoRequest,
@@ -27,6 +28,7 @@ function toLocalInput(ms: number) {
 
 export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "unit">; onSaved: () => void }) {
   const [readings, setReadings] = useState<Reading[]>([]);
+  const [thumbnails, setThumbnails] = useState<Map<number, string>>(new Map());
   const enteredBy = useEnteredBy();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -39,7 +41,10 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
 
   const load = useCallback(async () => {
     try {
-      setReadings(await fetchReadings(meter.id));
+      const rows = await fetchReadings(meter.id);
+      setReadings(rows);
+      const photos = rows.some((r) => r.photo?.path) ? await fetchReadingPhotoUrls(meter.id).catch(() => []) : [];
+      setThumbnails(new Map(photos.map((p) => [p.reading_id, p.url])));
     } catch (err) {
       setError(failed(err));
     }
@@ -48,7 +53,6 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
   useEffect(() => {
     void load();
   }, [load]);
-
 
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -265,7 +269,7 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
                       aria-label="View photo"
                       aria-pressed={viewing === r.id}
                     >
-                      <ReadingThumbnail meterId={meter.id} readingId={r.id} />
+                      <ReadingThumbnail url={thumbnails.get(r.id)} />
                     </Button>
                   ) : (
                     <Button

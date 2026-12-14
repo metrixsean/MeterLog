@@ -101,6 +101,7 @@ export const ROUTES = {
   "PATCH meters/{meter_id}": { verb: "PATCH", path: "/api:meters/meters/{meter_id}" },
   "POST create_reading": { verb: "POST", path: "/api:readings/create_reading" },
   "GET flagged_readings": { verb: "GET", path: "/api:readings/flagged_readings" },
+  "GET meters/{meter_id}/photos": { verb: "GET", path: "/api:readings/meters/{meter_id}/photos" },
   "GET meters/{meter_id}/readings": { verb: "GET", path: "/api:readings/meters/{meter_id}/readings" },
   "DELETE meters/{meter_id}/readings/{reading_id}": { verb: "DELETE", path: "/api:readings/meters/{meter_id}/readings/{reading_id}" },
   "PATCH meters/{meter_id}/readings/{reading_id}": { verb: "PATCH", path: "/api:readings/meters/{meter_id}/readings/{reading_id}" },
@@ -145,6 +146,7 @@ export function routePath(name: "GET meters/{meter_id}", params: { "meter_id": s
 export function routePath(name: "PATCH meters/{meter_id}", params: { "meter_id": string | number }): string;
 export function routePath(name: "POST create_reading"): string;
 export function routePath(name: "GET flagged_readings"): string;
+export function routePath(name: "GET meters/{meter_id}/photos", params: { "meter_id": string | number }): string;
 export function routePath(name: "GET meters/{meter_id}/readings", params: { "meter_id": string | number }): string;
 export function routePath(name: "DELETE meters/{meter_id}/readings/{reading_id}", params: { "meter_id": string | number; "reading_id": string | number }): string;
 export function routePath(name: "PATCH meters/{meter_id}/readings/{reading_id}", params: { "meter_id": string | number; "reading_id": string | number }): string;
@@ -250,6 +252,9 @@ export type RouteInputs = {
     read_at: number | null;
   };
   "GET flagged_readings": {};
+  "GET meters/{meter_id}/photos": {
+    meter_id: number;
+  };
   "GET meters/{meter_id}/readings": {
     meter_id: number;
   };

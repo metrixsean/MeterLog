@@ -126,6 +126,9 @@
     "query:readings|GET|flagged_readings": {
       "guid": "add4246758a367000341e9be904f8c6c"
     },
+    "query:readings|GET|meters/{meter_id}/photos": {
+      "guid": "ac79f71d20260a997c0986281110d90a"
+    },
     "query:readings|GET|meters/{meter_id}/readings": {
       "guid": "714834af19a57fd4daaed663dab8ee7b"
     },

@@ -14,6 +14,7 @@ import {
   annotate,
   expect,
   resp,
+  obj,
 } from "@xano/sdk";
 import { meters, readings, users } from "../tables.js";
 import { mockedMeterGuard, type MeterGuardMock } from "./meter_guard.js";
@@ -455,6 +456,63 @@ export const getReadingPhoto = query({
     {
       name: "other household is not found",
       input: readingInput,
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+  ],
+});
+
+export const listReadingPhotos = query({
+  name: "meters/{meter_id}/photos",
+  verb: "GET",
+  apiGroup: readingsApi,
+  auth: users,
+  input: { meter_id: input.int({ required: true }) },
+  stack: [
+    ...mockedMeterGuard({
+      "signs every photo": ownMeter,
+      "empty when no photos": ownMeter,
+      "other household is not found": { ...ownMeter, meter: { id: 3, household_id: 2 } },
+    }),
+    s.db.query({
+      table: readings,
+      where: [expr(col("meter_id"), "=", inp("meter_id")), expr(col("photo.path"), "!=", c.null())],
+      output: ["id", "photo"],
+      as: "rows",
+      mock: {
+        "signs every photo": c.array([
+          { id: 10, photo: { ...PHOTO, path: "/vault/def/b.jpg" } },
+          { id: 9, photo: PHOTO },
+        ]),
+        "empty when no photos": c.array([]),
+      },
+    }),
+    s.set_var("photos", c.array([])),
+    s.foreach({
+      list: ref("rows"),
+      as: "row",
+      body: [
+        annotate(s.storage.sign_private_url({ pathname: ref("row.photo.path"), ttl: c.int(600), as: "url" }), {
+          mock: { "signs every photo": c.text("https://files.example/dial.jpg?sig=1") },
+        }),
+        s.array.push({ name: "photos", value: obj({ reading_id: ref("row.id"), url: ref("url") }) }),
+      ],
+    }),
+  ],
+  response: ref("photos"),
+  responseShape: [] as { reading_id: number; url: string }[],
+  tests: [
+    {
+      name: "signs every photo",
+      input: { meter_id: c.int(3) },
+      expect: [
+        expect.to_equal(resp("1.reading_id"), c.int(9)),
+        expect.to_start_with(resp("0.url"), c.text("https://")),
+      ],
+    },
+    { name: "empty when no photos", input: { meter_id: c.int(3) }, expect: [expect.to_be_empty(resp())] },
+    {
+      name: "other household is not found",
+      input: { meter_id: c.int(3) },
       expect: [expect.to_throw(c.text("Meter not found."))],
     },
   ],

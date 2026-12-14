@@ -65,6 +65,7 @@ import type {
   dismissReading,
   getReadingPhoto,
   listFlaggedReadings,
+  listReadingPhotos,
   listReadings,
   updateReading,
   uploadReadingPhoto,
@@ -107,6 +108,7 @@ export type UpdatedReading = InferResponse<typeof updateReading>;
 type UploadPhotoBody = RouteInputs["POST meters/{meter_id}/readings/{reading_id}/photo"];
 export type ReadingWithPhoto = InferResponse<typeof uploadReadingPhoto>;
 export type ReadingPhotoUrl = InferResponse<typeof getReadingPhoto>;
+export type ReadingPhotoUrls = InferResponse<typeof listReadingPhotos>;
 export type ReadingWithoutPhoto = InferResponse<typeof deleteReadingPhoto>;
 export type UsageQuery = Omit<RouteInputs["GET meters/{meter_id}/usage"], "meter_id">;
 export type Usage = InferResponse<typeof getUsage>;
@@ -217,6 +219,8 @@ export const fetchReadingPhotoUrl = (meterId: number, readingId: number) =>
     meter_id: meterId,
     reading_id: readingId,
   });
+export const fetchReadingPhotoUrls = (meterId: number) =>
+  call<ReadingPhotoUrls>("GET meters/{meter_id}/photos", undefined, { meter_id: meterId });
 export const deleteReadingPhotoRequest = (meterId: number, readingId: number) =>
   call<ReadingWithoutPhoto>("DELETE meters/{meter_id}/readings/{reading_id}/photo", undefined, {
     meter_id: meterId,

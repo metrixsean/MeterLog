@@ -111,6 +111,7 @@ export const getMeter = query({
     ...mockedMeterGuard({
       "returns own meter": ownMeter,
       "other household is not found": otherHousehold,
+      "missing meter is not found": { me: ME, meter: null },
     }),
   ],
   response: ref("meter"),
@@ -123,6 +124,11 @@ export const getMeter = query({
     {
       name: "other household is not found",
       input: { meter_id: c.int(3) },
+      expect: [expect.to_throw(c.text("Meter not found."))],
+    },
+    {
+      name: "missing meter is not found",
+      input: { meter_id: c.int(99) },
       expect: [expect.to_throw(c.text("Meter not found."))],
     },
   ],

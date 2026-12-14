@@ -2,11 +2,11 @@ import { s, ref, inp, auth, c, expr, guard, statements } from "@xano/sdk";
 import { meters, users } from "../tables.js";
 
 type Row = Record<string, string | number | null>;
-export type MeterGuardMock = { me: Row; meter: Row };
+export type MeterGuardMock = { me: Row; meter: Row | null };
 
 export const mockedMeterGuard = (mocks: Record<string, MeterGuardMock> = {}) => {
   const pick = (key: keyof MeterGuardMock) =>
-    Object.fromEntries(Object.entries(mocks).map(([name, m]) => [name, c.obj(m[key])]));
+    Object.fromEntries(Object.entries(mocks).map(([name, m]) => [name, m[key] ? c.obj(m[key]) : c.null()]));
   return statements(
     s.db.get({ table: users, fieldName: "id", fieldValue: auth("id"), as: "me", mock: pick("me") }),
     s.db.get({ table: meters, fieldName: "id", fieldValue: inp("meter_id"), as: "meter", mock: pick("meter") }),

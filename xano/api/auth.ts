@@ -25,7 +25,13 @@ export const signup = query({
   },
   stack: [
     ...passwordLength("password"),
-    s.db.has({ table: users, fieldName: "email", fieldValue: inp("email"), as: "taken" }),
+    s.db.has({
+      table: users,
+      fieldName: "email",
+      fieldValue: inp("email"),
+      as: "taken",
+      mock: { "rejects taken email": c.bool(true) },
+    }),
     s.precondition({
       expr: expr(ref("taken"), "=", c.bool(false)),
       error_type: "badrequest",
@@ -51,12 +57,20 @@ export const signup = query({
       expect: [expect.to_be_defined(resp("token"))],
     },
     {
+      name: "rejects taken email",
+      input: { email: c.text("a@example.com"), password: c.text("correct horse"), household_name: c.text("Flat 1") },
+      expect: [expect.to_throw(c.text("Email already registered."))],
+    },
+    {
       name: "rejects short password",
       input: { email: c.text("a@example.com"), password: c.text("short"), household_name: c.text("Flat 1") },
       expect: [expect.to_throw(c.text("at least 8 characters"))],
     },
   ],
 });
+
+const LOGIN_USER = { id: 1, household_id: 5, password: "not-a-hash" };
+const loginInput = { email: c.text("a@example.com"), password: c.text("correct horse") };
 
 export const login = query({
   name: "login",
@@ -73,6 +87,10 @@ export const login = query({
       fieldValue: inp("email"),
       output: ["id", "household_id", "password"],
       as: "u",
+      mock: {
+        "rejects unknown email": c.null(),
+        "rejects wrong password": c.obj(LOGIN_USER),
+      },
     }),
     s.precondition({
       expr: expr(ref("u", { safe: true }), "!=", c.null()),
@@ -92,6 +110,18 @@ export const login = query({
     s.security.create_auth_token({ table: users, id: ref("u.id"), as: "token" }),
   ],
   response: { token: ref("token"), household_id: ref("u.household_id") },
+  tests: [
+    {
+      name: "rejects unknown email",
+      input: loginInput,
+      expect: [expect.to_throw(c.text("Invalid email or password."))],
+    },
+    {
+      name: "rejects wrong password",
+      input: loginInput,
+      expect: [expect.to_throw(c.text("Invalid email or password."))],
+    },
+  ],
 });
 
 const inviteMe = {

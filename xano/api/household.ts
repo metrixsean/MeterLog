@@ -14,14 +14,20 @@ export const getHousehold = query({
       fieldName: "id",
       fieldValue: auth("id"),
       as: "me",
-      mock: { "lists own household": c.obj({ id: 1, household_id: 5 }) },
+      mock: {
+        "lists own household": c.obj({ id: 1, household_id: 5 }),
+        "missing household is not found": c.obj({ id: 1, household_id: 5 }),
+      },
     }),
     s.db.get({
       table: households,
       fieldName: "id",
       fieldValue: ref("me.household_id"),
       as: "household",
-      mock: { "lists own household": c.obj({ id: 5, name: "Flat 1" }) },
+      mock: {
+        "lists own household": c.obj({ id: 5, name: "Flat 1" }),
+        "missing household is not found": c.null(),
+      },
     }),
     guard.found("household", { message: "Household not found." }),
     s.db.query({
@@ -52,6 +58,10 @@ export const getHousehold = query({
         expect.to_equal(resp("me"), c.int(1)),
         expect.to_equal(resp("members.1.email"), c.text("b@example.com")),
       ],
+    },
+    {
+      name: "missing household is not found",
+      expect: [expect.to_throw(c.text("Household not found."))],
     },
   ],
 });
@@ -107,6 +117,7 @@ export const removeMember = query({
         "removes member of own household": c.obj(ME),
         "other household is not found": c.obj(ME),
         "cannot remove yourself": c.obj(ME),
+        "missing member is not found": c.obj(ME),
       },
     }),
     guard.require(expr(inp("user_id"), "!=", ref("me.id")), {
@@ -122,6 +133,7 @@ export const removeMember = query({
       mock: {
         "removes member of own household": c.obj(MEMBER),
         "other household is not found": c.obj({ ...MEMBER, household_id: 6 }),
+        "missing member is not found": c.null(),
       },
     }),
     guard.found("member", { message: "Member not found." }),
@@ -153,6 +165,11 @@ export const removeMember = query({
     {
       name: "other household is not found",
       input: { user_id: c.int(2) },
+      expect: [expect.to_throw(c.text("Member not found."))],
+    },
+    {
+      name: "missing member is not found",
+      input: { user_id: c.int(9) },
       expect: [expect.to_throw(c.text("Member not found."))],
     },
     {

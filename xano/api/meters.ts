@@ -1,4 +1,4 @@
-import { apiGroup, query, input, s, ref, inp, auth, c, col, expr, annotate, expect, resp, guard, statements } from "@xano/sdk";
+import { apiGroup, query, input, s, ref, inp, auth, c, col, cmp, expr, annotate, expect, resp, guard, statements } from "@xano/sdk";
 import { billingPeriods, meters, readings, tariffs, users } from "../tables.js";
 import { mockedMeterGuard, type MeterGuardMock } from "./meter_guard.js";
 
@@ -23,11 +23,11 @@ export const listMeters = query({
 
 const nameInput = () => input.text({ required: true, methods: ["trim", "min:1", "max:60"] });
 
-const nameFree = (where: ReturnType<typeof expr>[], mock: Record<string, boolean>) =>
+const nameFree = (where: ReturnType<typeof cmp>[], mock: Record<string, boolean>) =>
   statements(
     s.db.query({
       table: meters,
-      where: [expr(col("household_id"), "=", ref("me.household_id")), expr(col("name"), "=", inp("name")), ...where],
+      where: [expr(col("household_id"), "=", ref("me.household_id")), cmp(col("name"), "ilike", inp("name")), ...where],
       returnType: "exists",
       as: "name_taken",
       mock: Object.fromEntries(Object.entries(mock).map(([test, taken]) => [test, c.bool(taken)])),

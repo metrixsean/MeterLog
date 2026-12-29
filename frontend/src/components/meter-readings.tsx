@@ -18,6 +18,8 @@ import {
 } from "@/lib/api";
 import { useEnteredBy } from "@/lib/members";
 
+const THUMBNAIL_REFRESH_MS = 8 * 60 * 1000;
+
 const failed = (err: unknown) => (err instanceof Error ? err.message : "Request failed");
 
 function toLocalInput(ms: number) {
@@ -53,6 +55,17 @@ export function MeterReadings({ meter, onSaved }: { meter: Pick<Meter, "id" | "u
   useEffect(() => {
     void load();
   }, [load]);
+
+  const hasPhotos = readings.some((r) => r.photo?.path);
+  useEffect(() => {
+    if (!hasPhotos) return;
+    const timer = window.setInterval(() => {
+      fetchReadingPhotoUrls(meter.id)
+        .then((photos) => setThumbnails(new Map(photos.map((p) => [p.reading_id, p.url]))))
+        .catch(() => {});
+    }, THUMBNAIL_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [hasPhotos, meter.id, thumbnails]);
 
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

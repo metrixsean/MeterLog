@@ -52,6 +52,11 @@ export function HouseholdSettings() {
   function rename(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const name = String(new FormData(e.currentTarget).get("name")).trim();
+    if (!name) {
+      setNotice(null);
+      setError("Enter a household name.");
+      return;
+    }
     void run(async () => {
       const updated = await renameHouseholdRequest({ name });
       setHousehold((h) => h && { ...h, name: updated.name });
@@ -120,7 +125,7 @@ export function HouseholdSettings() {
                 <Label htmlFor="household_name" className="sr-only">
                   Household name
                 </Label>
-                <Input id="household_name" name="name" defaultValue={household.name} required />
+                <Input id="household_name" name="name" defaultValue={household.name} maxLength={60} required />
                 <Button type="submit" variant="outline" disabled={busy}>
                   Save
                 </Button>

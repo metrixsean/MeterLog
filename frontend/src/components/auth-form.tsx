@@ -16,11 +16,16 @@ export function AuthForm({ expired, onDone }: { expired?: boolean; onDone: () =>
     const data = new FormData(e.currentTarget);
     const email = String(data.get("email"));
     const password = String(data.get("password"));
+    const household_name = String(data.get("household_name") ?? "").trim();
+    if (signingUp && !household_name) {
+      setError("Enter a household name.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const session = signingUp
-        ? await signupRequest({ email, password, household_name: String(data.get("household_name")) })
+        ? await signupRequest({ email, password, household_name })
         : await loginRequest({ email, password });
       setToken(session.token);
       onDone();
@@ -44,7 +49,7 @@ export function AuthForm({ expired, onDone }: { expired?: boolean; onDone: () =>
           {signingUp && (
             <div className="space-y-2">
               <Label htmlFor="household_name">Household name</Label>
-              <Input id="household_name" name="household_name" required />
+              <Input id="household_name" name="household_name" maxLength={60} required />
             </div>
           )}
           <div className="space-y-2">

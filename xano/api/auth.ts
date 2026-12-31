@@ -21,7 +21,7 @@ export const signup = query({
   input: {
     email: input.email({ required: true }),
     password: input.text({ required: true, sensitive: true }),
-    household_name: input.text({ required: true }),
+    household_name: input.text({ required: true, methods: ["trim", "min:1", "max:60"] }),
   },
   stack: [
     ...passwordLength("password"),

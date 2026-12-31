@@ -71,7 +71,7 @@ export const renameHousehold = query({
   verb: "PATCH",
   apiGroup: householdApi,
   auth: users,
-  input: { name: input.text({ required: true }) },
+  input: { name: input.text({ required: true, methods: ["trim", "min:1", "max:60"] }) },
   stack: [
     s.db.get({
       table: users,
@@ -94,6 +94,11 @@ export const renameHousehold = query({
       name: "renames own household",
       input: { name: c.text("Flat 2") },
       expect: [expect.to_equal(resp("id"), c.int(5)), expect.to_equal(resp("name"), c.text("Flat 2"))],
+    },
+    {
+      name: "rejects blank household name",
+      input: { name: c.text("   ") },
+      expect: [expect.to_throw()],
     },
   ],
 });

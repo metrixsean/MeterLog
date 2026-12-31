@@ -66,6 +66,11 @@ export const signup = query({
       input: { email: c.text("a@example.com"), password: c.text("short"), household_name: c.text("Flat 1") },
       expect: [expect.to_throw(c.text("at least 8 characters"))],
     },
+    {
+      name: "rejects blank household name",
+      input: { email: c.text("a@example.com"), password: c.text("correct horse"), household_name: c.text("   ") },
+      expect: [expect.to_throw()],
+    },
   ],
 });
 
